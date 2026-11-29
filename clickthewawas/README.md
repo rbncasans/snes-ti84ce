@@ -5,10 +5,10 @@ Port no oficial, hecho por fans, de *click the wawas* (modos **clásico** y **en
 ## Créditos
 
 - **Juego original:** *click the wawas*, de **aidenkp11** (Scratch / TurboWarp, publicado en Game Jolt e itch.io). El autor permite hacer remixes y ports del juego.
-- **Port para calculadora:** Rubén y Claude.
+- **Port para calculadora:** EduCaal y Claude.
 - Información del juego sacada de la [wiki de click the wawas](https://click-the-wawas.fandom.com/wiki/Click_the_wawas_Wiki).
 
-Los wawas y Petrovich salen de las imágenes de `assets/` (las pasó Rubén); `tools/make_sprites.py` las convierte en `src/sprites.c`. El resto se dibuja con primitivas de `graphx`. Si cambias una imagen, vuelve a ejecutar `python3 tools/make_sprites.py` (necesita Pillow).
+Los wawas y Petrovich salen de las imágenes de `assets/` (las pasó EduCaal); `tools/make_sprites.py` las convierte en `src/sprites.c`. El resto se dibuja con primitivas de `graphx`. Si cambias una imagen, vuelve a ejecutar `python3 tools/make_sprites.py` (necesita Pillow).
 
 ## Cómo jugar
 
@@ -25,17 +25,18 @@ En el menú principal:
   - **Modo clásico:** los 12 stages seguidos. Si pierdes sale el *GAME OVER* y puedes reintentar el stage o volver al menú.
   - **Modo endless:** minijuegos al azar con 3 vidas; cada ronda hay medio segundo menos (hasta el 55 % del tiempo). Al perder las 3 vidas se guarda el récord en la variable `WAWASAV`. *revenge part two* no sale, como en el original.
 - **CRÉDITOS**
+- **FUNNY:** activa o desactiva el modo Funny. Con él todos los wawas son arcoíris y cambian algunos minijuegos: 20 wawas en *click the wawas*, wawas más rápidos en *spike the wawas*, 12 wawas en *shoot the wawa*, los wawas huyen de ti en *we r in space!!!*, 3 luces en *rob the wawa* y dos Petrovich en el stage 12.
 
 ## Los 12 stages
 
-1. **click the wawas!!** – haz clic en 35 wawas en 30 segundos.
+1. **click the wawas!!** – haz clic en los 15 wawas, que están todos en pantalla a la vez (30 segundos).
 2. **spike the wawas** – toca con el triángulo a los 8 wawas que rebotan.
 3. **shoot the wawa** – apunta con el cursor y dispara a los 6 wawas (20 s).
 4. **we r in space!!!** – flota con inercia por el espacio y toca a todos los wawas.
 5. **catch the wawas!!!** – atrapa 15 wawas que caen con la cesta.
 6. **theyre taking revenge....** – los wawas te atacan; golpéalos con `[2nd]` (5 vidas).
 7. **dont touch the red wawas!!!** – llega a la bandera sin tocar los wawas rojos.
-8. **survive the dogs for 30 seconds** – esquiva a los perros durante 30 segundos.
+8. **survive the dogs for 30 seconds** – juegas como un wawa y esquivas a los perros (Petrovich en pequeño) durante 30 segundos.
 9. **crush th wawas before they get to the end!!!!** – baja la prensa para aplastar 15 wawas.
 10. **gameboy** – plataformas en verde Game Boy: salta y toca a todos los wawas.
 11. **rob the wawa** – esquiva las luces, roba el wawa del pedestal y vuelve a la puerta esquivando el cañón.

@@ -33,6 +33,7 @@ extern gfx_sprite_t *spr_dead16;
 extern gfx_sprite_t *spr_dead24;
 extern gfx_sprite_t *spr_dog_r, *spr_dog_l;
 extern gfx_sprite_t *spr_petro;
+extern gfx_sprite_t *spr_dog_petro;  /* perros de survive the dogs */
 extern gfx_sprite_t *spr_player;
 extern gfx_sprite_t *spr_spike;
 extern gfx_sprite_t *spr_cactus;
@@ -69,6 +70,10 @@ int clampi(int v, int lo, int hi);
 /* Modo endless: ronda actual (0 = modo clásico). Acorta los tiempos. */
 extern int g_endless_round;
 int time_limit(int secs);
+
+/* Modo Funny: wawas arcoíris y minijuegos cambiados */
+extern bool g_funny;
+void set_funny(bool on);
 
 /* HUD común */
 void hud_draw(const char *label, int value, int goal, int frames_left, int total_frames, int hearts, int max_hearts);

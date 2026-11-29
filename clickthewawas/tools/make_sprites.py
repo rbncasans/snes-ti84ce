@@ -10,6 +10,8 @@ Necesita Pillow. Los .c/.h generados se suben al repo, así que la
 compilación normal (make) no necesita Python.
 """
 from pathlib import Path
+import colorsys
+
 from PIL import Image, ImageDraw, ImageEnhance
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -105,6 +107,23 @@ def tint(img, how):
     return out
 
 
+def rainbow(img):
+    """Wawa arcoíris (modo Funny): franjas de colores según la altura."""
+    out = img.copy()
+    p = out.load()
+    h = out.height
+    for y in range(h):
+        hue = (y / h) % 1.0
+        for x in range(out.width):
+            r, g, b, a = p[x, y]
+            if not a:
+                continue
+            lum = (r * 299 + g * 587 + b * 114) / 255000
+            cr, cg, cb = colorsys.hsv_to_rgb((hue + x / (3 * out.width)) % 1.0, 0.85, 0.25 + 0.75 * lum)
+            p[x, y] = (int(cr * 255), int(cg * 255), int(cb * 255), a)
+    return out
+
+
 def dead(img):
     """Wawa muerto: rojo y aplastado."""
     w, h = img.size
@@ -123,11 +142,17 @@ def main():
         base = fit(cat, size, size)
         for name, how in VARIANTS:
             sprites.append((f"wawa{size}_{name}", harden(tint(base, how))))
+        sprites.append((f"wawa{size}_rainbow", harden(rainbow(base))))
         sprites.append((f"dead{size}", harden(dead(base))))
     sprites.append(("wawa64", harden(fit(cat, 64, 64))))
+    sprites.append(("wawa64_rainbow", harden(rainbow(fit(cat, 64, 64)))))
     petro = petro_src.copy()
     petro.thumbnail((40, 64), Image.LANCZOS)
     sprites.append(("petro", harden(petro)))
+    # Perros de "survive the dogs": Petrovich en pequeño
+    small = petro_src.copy()
+    small.thumbnail((16, 32), Image.LANCZOS)
+    sprites.append(("petro_small", harden(small)))
 
     # Paleta común para todas las imágenes
     opaque = []
@@ -171,6 +196,9 @@ def main():
         if name == "petro":
             h.append(f"#define PETRO_W {w}")
             h.append(f"#define PETRO_H {hh}")
+        if name == "petro_small":
+            h.append(f"#define DOG_W {w}")
+            h.append(f"#define DOG_H {hh}")
 
     h += ["", "#endif", ""]
     (SRC / "sprites.c").write_text("\n".join(c))

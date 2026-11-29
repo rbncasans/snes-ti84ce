@@ -17,6 +17,7 @@ gfx_sprite_t *spr_dead16;
 gfx_sprite_t *spr_dead24;
 gfx_sprite_t *spr_dog_r, *spr_dog_l;
 gfx_sprite_t *spr_petro;
+gfx_sprite_t *spr_dog_petro;
 gfx_sprite_t *spr_player;
 gfx_sprite_t *spr_spike;
 gfx_sprite_t *spr_cactus;
@@ -67,6 +68,20 @@ static const uint8_t *const wawa24_data[W_NUM] = {
     spr_wawa24_yellow_data, spr_wawa24_purple_data, spr_wawa24_gb_data,
 };
 
+/* ---------------- Modo Funny ---------------- */
+bool g_funny;
+
+/* En modo Funny todos los wawas son arcoíris */
+void set_funny(bool on) {
+    int i;
+    g_funny = on;
+    for (i = 0; i < W_NUM; i++) {
+        spr_wawa16[i] = (gfx_sprite_t *)(on ? spr_wawa16_rainbow_data : wawa16_data[i]);
+        spr_wawa24[i] = (gfx_sprite_t *)(on ? spr_wawa24_rainbow_data : wawa24_data[i]);
+    }
+    spr_wawa_big = (gfx_sprite_t *)(on ? spr_wawa64_rainbow_data : spr_wawa64_data);
+}
+
 /* ---------------- Sprites dibujados con primitivas ---------------- */
 
 static gfx_sprite_t *grab(int w, int h) {
@@ -81,13 +96,8 @@ static void clear_area(int w, int h) {
 }
 
 static void make_sprites(void) {
-    int i;
-
-    for (i = 0; i < W_NUM; i++) {
-        spr_wawa16[i] = (gfx_sprite_t *)wawa16_data[i];
-        spr_wawa24[i] = (gfx_sprite_t *)wawa24_data[i];
-    }
-    spr_wawa_big = (gfx_sprite_t *)spr_wawa64_data;
+    set_funny(false);
+    spr_dog_petro = (gfx_sprite_t *)spr_petro_small_data;
     spr_dead16 = (gfx_sprite_t *)spr_dead16_data;
     spr_dead24 = (gfx_sprite_t *)spr_dead24_data;
     spr_petro = (gfx_sprite_t *)spr_petro_data;

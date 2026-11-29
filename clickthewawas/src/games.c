@@ -107,17 +107,19 @@ static void aim(int fx, int fy, int tx, int ty, int speed, int *vx, int *vy) {
 }
 
 /* ======================================================================
- * 1. click the wawas!!  -  Haz clic en 35 wawas en 30 segundos
+ * 1. click the wawas!!  -  Haz clic en los 15 wawas (20 en modo Funny),
+ *    que están todos en pantalla a la vez
  * ====================================================================== */
+#define CLICK_MAX 20
 result_t mg_click(void) {
-    obj_t w[6];
+    obj_t w[CLICK_MAX];
     int cx = 160, cy = 130, clicked = 0, i;
     const int tt = time_limit(30);
     int t = tt;
-    const int goal = 35;
+    const int goal = g_funny ? 20 : 15;
 
     cursor_hold = 0;
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < goal; i++) {
         w[i].x = FX(rnd(0, SCR_W - 24));
         w[i].y = FX(rnd(HUD_H, SCR_H - 24));
         w[i].vx = rnd_vel(64, 200);
@@ -132,19 +134,12 @@ result_t mg_click(void) {
         if (in.quit_p) return RES_QUIT;
         move_cursor(&cx, &cy, HUD_H);
 
-        for (i = 0; i < 6; i++) {
+        for (i = 0; i < goal; i++)
             if (w[i].alive) bounce(&w[i], 24, 24, HUD_H);
-            else if (!w[i].dead) {
-                /* reaparece en otro sitio */
-                w[i].x = FX(rnd(0, SCR_W - 24));
-                w[i].y = FX(rnd(HUD_H, SCR_H - 24));
-                w[i].alive = true;
-            }
-        }
-        tick_dead(w, 6);
+        tick_dead(w, goal);
 
         if (in.act_p) {
-            for (i = 5; i >= 0; i--) {
+            for (i = goal - 1; i >= 0; i--) {
                 if (w[i].alive && overlap(cx, cy, 1, 1, PX(w[i].x) + 2, PX(w[i].y), 20, 24)) {
                     kill_obj(&w[i]);
                     clicked++;
@@ -156,7 +151,7 @@ result_t mg_click(void) {
         if (--t <= 0) return RES_LOSE;
 
         gfx_FillScreen(C_WHITE);
-        for (i = 0; i < 6; i++) draw_obj_wawa24(&w[i]);
+        for (i = 0; i < goal; i++) draw_obj_wawa24(&w[i]);
         draw_cursor_arrow(cx, cy);
         hud_draw("wawas: ", clicked, goal, t, tt, 0, 0);
         frame_end();
@@ -175,8 +170,8 @@ result_t mg_spike(void) {
     for (i = 0; i < 8; i++) {
         w[i].x = FX(rnd(0, SCR_W - 16));
         w[i].y = FX(rnd(HUD_H, 100));
-        w[i].vx = rnd_vel(256, 512);
-        w[i].vy = rnd_vel(256, 512);
+        w[i].vx = g_funny ? rnd_vel(640, 1024) : rnd_vel(256, 512);
+        w[i].vy = g_funny ? rnd_vel(640, 1024) : rnd_vel(256, 512);
         w[i].type = W_NORMAL;
         w[i].alive = true;
         w[i].dead = 0;
@@ -211,18 +206,20 @@ result_t mg_spike(void) {
  * 3. shoot the wawa  -  Apunta con el cursor y dispara con [2nd]
  * ====================================================================== */
 #define MAX_BULLETS 5
+#define SHOOT_MAX 12
 result_t mg_shoot(void) {
-    obj_t w[6];
+    obj_t w[SHOOT_MAX];
     obj_t b[MAX_BULLETS];
-    int cx = 160, cy = 100, i, j, left = 6;
+    const int n = g_funny ? SHOOT_MAX : 6;
+    int cx = 160, cy = 100, i, j, left = n;
     const int tt = time_limit(20);
     int t = tt;
     const int gx = 160, gy = 230;
 
     cursor_hold = 0;
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < n; i++) {
         w[i].x = FX(rnd(0, SCR_W - 24));
-        w[i].y = FX(HUD_H + 8 + i * 28);
+        w[i].y = FX(HUD_H + 8 + (i % 6) * 28);
         w[i].vx = rnd_vel(256, 640);
         w[i].vy = 0;
         w[i].type = W_NORMAL;
@@ -248,9 +245,9 @@ result_t mg_shoot(void) {
             }
         }
 
-        for (i = 0; i < 6; i++)
+        for (i = 0; i < n; i++)
             if (w[i].alive) bounce(&w[i], 24, 24, HUD_H);
-        tick_dead(w, 6);
+        tick_dead(w, n);
 
         for (i = 0; i < MAX_BULLETS; i++) {
             int bx, by;
@@ -263,7 +260,7 @@ result_t mg_shoot(void) {
                 b[i].alive = false;
                 continue;
             }
-            for (j = 0; j < 6; j++) {
+            for (j = 0; j < n; j++) {
                 if (w[j].alive && overlap(bx - 1, by - 1, 3, 3, PX(w[j].x) + 2, PX(w[j].y), 20, 22)) {
                     kill_obj(&w[j]);
                     left--;
@@ -278,7 +275,7 @@ result_t mg_shoot(void) {
         gfx_FillScreen(C_TAN);
         gfx_SetColor(C_FLOOR);
         gfx_FillRectangle(0, 210, SCR_W, 30);
-        for (i = 0; i < 6; i++) draw_obj_wawa24(&w[i]);
+        for (i = 0; i < n; i++) draw_obj_wawa24(&w[i]);
         gfx_SetColor(C_YELLOW);
         for (i = 0; i < MAX_BULLETS; i++)
             if (b[i].alive) gfx_FillCircle(PX(b[i].x), PX(b[i].y), 2);
@@ -293,7 +290,7 @@ result_t mg_shoot(void) {
             gfx_FillCircle(gx, gy + 4, 7);
         }
         draw_crosshair(cx, cy);
-        hud_draw("wawas: ", 6 - left, 6, t, tt, 0, 0);
+        hud_draw("wawas: ", n - left, n, t, tt, 0, 0);
         frame_end();
     }
 }
@@ -345,6 +342,16 @@ result_t mg_space(void) {
 
         for (i = 0; i < 6; i++) {
             if (!w[i].alive) continue;
+            if (g_funny) {
+                /* modo Funny: los wawas huyen de ti */
+                int dx = PX(w[i].x) - PX(x), dy = PX(w[i].y) - PX(y);
+                if (dx * dx + dy * dy < 90 * 90) {
+                    int ax, ay;
+                    aim(0, 0, dx, dy, 48, &ax, &ay);
+                    w[i].vx = clampi(w[i].vx + ax, -FX(2) - 160, FX(2) + 160);
+                    w[i].vy = clampi(w[i].vy + ay, -FX(2) - 160, FX(2) + 160);
+                }
+            }
             w[i].x += w[i].vx;
             w[i].y += w[i].vy;
             if (w[i].x < FX(-16)) w[i].x = FX(SCR_W);
@@ -457,6 +464,10 @@ static const wtype_t wtypes[6] = {
     {2, 260},  /* morado */
 };
 
+typedef struct {
+    int x, y, vx, vy, hp, state, timer, hit;
+} petro_t;
+
 static result_t revenge(int total, int ntypes, bool boss) {
     obj_t w[REV_MAX];
     int px = 153, py = 120, hearts = 5, inv = 0, i;
@@ -465,8 +476,10 @@ static result_t revenge(int total, int ntypes, bool boss) {
     int spawned = 0, killed = 0, spawn = 20;
     /* jefe */
     bool boss_on = false;
-    int bx = 0, by = 0, bvx = 0, bvy = 0, bhp = 0, bstate = 0, btimer = 0, bhit = 0;
+    petro_t pb[2];                        /* en modo Funny hay dos Petrovich */
+    const int nb = g_funny ? 2 : 1;
     const int bmax = 24;
+    int k;
 
     for (i = 0; i < REV_MAX; i++) { w[i].alive = false; w[i].dead = 0; }
 
@@ -555,52 +568,63 @@ static result_t revenge(int total, int ntypes, bool boss) {
 
         if (killed >= total) {
             if (!boss) return RES_WIN;
-            if (!boss_on && bhp == 0) {
+            if (!boss_on) {
                 boss_on = true;
-                bhp = bmax;
-                bx = FX((SCR_W - PETRO_W) / 2);
-                by = FX(HUD_H - PETRO_H);
-                bstate = 0;
-                btimer = SEC(2);
+                for (k = 0; k < nb; k++) {
+                    pb[k].hp = bmax;
+                    pb[k].x = FX(nb == 1 ? (SCR_W - PETRO_W) / 2 : 60 + k * (SCR_W - 120 - PETRO_W));
+                    pb[k].y = FX(HUD_H - PETRO_H);
+                    pb[k].vx = pb[k].vy = 0;
+                    pb[k].state = 0;
+                    pb[k].timer = SEC(2) + k * SEC(1);
+                    pb[k].hit = 0;
+                }
             }
         }
 
         if (boss_on) {
-            int bpx = PX(bx), bpy = PX(by);
-            if (bhit) bhit--;
-            switch (bstate) {
-                case 0:  /* entrada y persecución lenta */
-                    aim(bpx + PETRO_W / 2, bpy + PETRO_H / 2, px + 7, py + 9, 150, &bvx, &bvy);
-                    if (--btimer <= 0) { bstate = 1; btimer = 20; }
-                    break;
-                case 1:  /* aviso: tiembla antes de embestir */
-                    bvx = rnd(-256, 256);
-                    bvy = rnd(-256, 256);
-                    if (--btimer <= 0) {
-                        bstate = 2;
-                        btimer = 22;
-                        aim(bpx + PETRO_W / 2, bpy + PETRO_H / 2, px + 7, py + 9, FX(5) + (bmax - bhp) * 16, &bvx, &bvy);
-                    }
-                    break;
-                default: /* embestida */
-                    if (--btimer <= 0) { bstate = 0; btimer = rnd(SEC(1), SEC(2)); }
-                    break;
-            }
-            bx += bvx;
-            by += bvy;
-            bx = clampi(bx, 0, FX(SCR_W - PETRO_W));
-            by = clampi(by, FX(HUD_H - PETRO_H), FX(SCR_H - PETRO_H));
-            bpx = PX(bx);
-            bpy = PX(by);
+            int alive = 0;
+            for (k = 0; k < nb; k++) {
+                petro_t *b = &pb[k];
+                int bpx = PX(b->x), bpy = PX(b->y);
+                if (b->hp <= 0) continue;
+                alive++;
+                if (b->hit) b->hit--;
+                switch (b->state) {
+                    case 0:  /* entrada y persecución lenta */
+                        aim(bpx + PETRO_W / 2, bpy + PETRO_H / 2, px + 7, py + 9, 150, &b->vx, &b->vy);
+                        if (--b->timer <= 0) { b->state = 1; b->timer = 20; }
+                        break;
+                    case 1:  /* aviso: tiembla antes de embestir */
+                        b->vx = rnd(-256, 256);
+                        b->vy = rnd(-256, 256);
+                        if (--b->timer <= 0) {
+                            b->state = 2;
+                            b->timer = 22;
+                            aim(bpx + PETRO_W / 2, bpy + PETRO_H / 2, px + 7, py + 9, FX(5) + (bmax - b->hp) * 16, &b->vx, &b->vy);
+                        }
+                        break;
+                    default: /* embestida */
+                        if (--b->timer <= 0) { b->state = 0; b->timer = rnd(SEC(1), SEC(2)); }
+                        break;
+                }
+                b->x += b->vx;
+                b->y += b->vy;
+                b->x = clampi(b->x, 0, FX(SCR_W - PETRO_W));
+                b->y = clampi(b->y, FX(HUD_H - PETRO_H), FX(SCR_H - PETRO_H));
+                bpx = PX(b->x);
+                bpy = PX(b->y);
 
-            if (atk && !bhit && overlap(ax, ay, aw, ah, bpx + 2, bpy + 4, PETRO_W - 4, PETRO_H - 8)) {
-                bhit = 10;
-                if (--bhp <= 0) return RES_WIN;
+                if (atk && !b->hit && overlap(ax, ay, aw, ah, bpx + 2, bpy + 4, PETRO_W - 4, PETRO_H - 8)) {
+                    b->hit = 10;
+                    b->hp--;
+                }
+                if (!inv && overlap(px + 2, py + 2, 10, 14, bpx + 4, bpy + 8, PETRO_W - 8, PETRO_H - 12)) {
+                    hearts--;
+                    inv = IFRAMES;
+                }
             }
-            if (!inv && overlap(px + 2, py + 2, 10, 14, bpx + 4, bpy + 8, PETRO_W - 8, PETRO_H - 12)) {
-                hearts--;
-                inv = IFRAMES;
-            }
+            if (alive == 0) return RES_WIN;
         }
 
         if (inv) inv--;
@@ -611,8 +635,10 @@ static result_t revenge(int total, int ntypes, bool boss) {
         gfx_SetColor(C_DBROWN);
         for (i = HUD_H + 24; i < SCR_H; i += 32) gfx_HorizLine(0, i, SCR_W);
         for (i = 0; i < REV_MAX; i++) draw_obj_wawa16(&w[i]);
-        if (boss_on && !(bhit & 2))
-            gfx_TransparentSprite(spr_petro, PX(bx), PX(by));
+        if (boss_on)
+            for (k = 0; k < nb; k++)
+                if (pb[k].hp > 0 && !(pb[k].hit & 2))
+                    gfx_TransparentSprite(spr_petro, PX(pb[k].x), PX(pb[k].y));
         if (!(inv & 2))
             gfx_TransparentSprite(spr_player, px, py);
         if (atk) {
@@ -630,7 +656,11 @@ static result_t revenge(int total, int ntypes, bool boss) {
             gfx_SetColor(C_BLACK);
             gfx_FillRectangle(82, 4, 64, 8);
             gfx_SetColor(C_RED);
-            gfx_FillRectangle(83, 5, bhp * 62 / bmax, 6);
+            {
+                int hp = 0;
+                for (k = 0; k < nb; k++) hp += pb[k].hp > 0 ? pb[k].hp : 0;
+                gfx_FillRectangle(83, 5, hp * 62 / (bmax * nb), 6);
+            }
         } else {
             hud_draw("wawas: ", killed, total, 0, 0, hearts, 5);
         }
@@ -707,7 +737,8 @@ result_t mg_redwawas(void) {
 }
 
 /* ======================================================================
- * 8. survive the dogs for 30 seconds  -  Esquiva a los perros
+ * 8. survive the dogs for 30 seconds  -  Eres un wawa: esquiva a los
+ *    perros (que son Petrovich en pequeño)
  * ====================================================================== */
 result_t mg_dogs(void) {
     obj_t d[6];
@@ -723,8 +754,8 @@ result_t mg_dogs(void) {
 
         if (ndogs < 6 && --spawn <= 0) {
             d[ndogs].alive = true;
-            d[ndogs].x = FX(rnd(0, 1) ? -24 : SCR_W);
-            d[ndogs].y = FX(rnd(HUD_H, SCR_H - 16));
+            d[ndogs].x = FX(rnd(0, 1) ? -DOG_W : SCR_W);
+            d[ndogs].y = FX(rnd(HUD_H, SCR_H - DOG_H));
             d[ndogs].timer = 0;
             ndogs++;
             spawn = ndogs < 2 ? SEC(1) : SEC(5);
@@ -734,13 +765,13 @@ result_t mg_dogs(void) {
             int dx = PX(d[i].x), dy = PX(d[i].y);
             if (--d[i].timer <= 0) {
                 /* vuelven a apuntar cada poco, con algo de error */
-                aim(dx + 12, dy + 8, px + 7 + rnd(-20, 20), py + 9 + rnd(-20, 20),
+                aim(dx + DOG_W / 2, dy + DOG_H / 2, px + 7 + rnd(-20, 20), py + 9 + rnd(-20, 20),
                     230 + i * 20, &d[i].vx, &d[i].vy);
                 d[i].timer = rnd(8, 16);
             }
             d[i].x += d[i].vx;
             d[i].y += d[i].vy;
-            if (!inv && overlap(px + 2, py + 2, 10, 14, PX(d[i].x) + 3, PX(d[i].y) + 3, 18, 11)) {
+            if (!inv && overlap(px + 2, py + 2, 10, 14, PX(d[i].x) + 2, PX(d[i].y) + 4, DOG_W - 4, DOG_H - 6)) {
                 hearts--;
                 inv = IFRAMES;
             }
@@ -753,8 +784,9 @@ result_t mg_dogs(void) {
         gfx_SetColor(C_DGREEN);
         for (i = 0; i < 12; i++) gfx_FillCircle((i * 97) % 310 + 5, (i * 53) % 210 + 25, 3);
         for (i = 0; i < ndogs; i++)
-            gfx_TransparentSprite(d[i].vx >= 0 ? spr_dog_r : spr_dog_l, PX(d[i].x), PX(d[i].y));
-        if (!(inv & 2)) gfx_TransparentSprite(spr_player, px, py);
+            gfx_TransparentSprite(spr_dog_petro, PX(d[i].x), PX(d[i].y));
+        /* aquí juegas como un wawa */
+        if (!(inv & 2)) gfx_TransparentSprite(spr_wawa16[W_NORMAL], px - 1, py + 2);
         hud_draw("aguanta!", 0, -1, t, SEC(30), hearts, 3);
         if (inv > IFRAMES - 4) hud_flash_damage();
         frame_end();
@@ -949,14 +981,16 @@ result_t mg_rob(void) {
     obj_t b[6];
     const int door_x = 4, ped_x = 280;
     const int top = HUD_H + 10, bot = SCR_H - 10;
-    const int lx[2] = {100, 196};
+    const int nl = g_funny ? 3 : 2;   /* modo Funny: 3 luces */
+    const int lx2[2] = {100, 196}, lx3[3] = {80, 148, 216};
+    const int *lx = g_funny ? lx3 : lx2;
     int px = 10, py = 120, hearts = 3, inv = 0, i, frame = 0, shoot = 0;
     bool have = false;
 
     for (i = 0; i < 6; i++) b[i].alive = false;
 
     for (;;) {
-        bool light_on[2];
+        bool light_on[3];
         input_read();
         if (in.quit_p) return RES_QUIT;
         move_player(&px, &py, 3, 14, 18, top);
@@ -966,8 +1000,9 @@ result_t mg_rob(void) {
         /* las luces se encienden y apagan */
         light_on[0] = !have && ((frame / 40) % 2 == 0);
         light_on[1] = !have && (((frame + 25) / 35) % 2 == 0);
+        light_on[2] = !have && (((frame + 12) / 30) % 2 == 0);
 
-        for (i = 0; i < 2; i++) {
+        for (i = 0; i < nl; i++) {
             if (light_on[i] && !inv && overlap(px + 2, py, 10, 18, lx[i], top, 16, bot - top)) {
                 hearts--;
                 inv = IFRAMES;
@@ -1020,7 +1055,7 @@ result_t mg_rob(void) {
         gfx_FillRectangle(ped_x, 122, 24, 14);
         if (!have) gfx_TransparentSprite(spr_wawa16[W_NORMAL], ped_x + 4, 106);
         /* luces */
-        for (i = 0; i < 2; i++) {
+        for (i = 0; i < nl; i++) {
             gfx_SetColor(light_on[i] ? C_YELLOW : C_DGREY);
             gfx_FillRectangle(lx[i] - 4, top, 24, 6);
             if (light_on[i]) {
@@ -1048,14 +1083,14 @@ result_t mg_rob(void) {
 
 /* ====================================================================== */
 const minigame_t minigames[NUM_STAGES] = {
-    {"click the wawas", "click the wawas!!", "Cursor y [2nd]: 35 wawas", mg_click},
+    {"click the wawas", "click the wawas!!", "Haz clic en todos los wawas", mg_click},
     {"spike the wawas", "spike the wawas", "Toca todos los wawas", mg_spike},
     {"shoot the wawas", "shoot the wawa", "Apunta y dispara con [2nd]", mg_shoot},
     {"we're in space!", "we r in space!!!", "Flota y toca los wawas", mg_space},
     {"catch the wawas", "catch the wawas!!!", "Atrapa 15 wawas con la cesta", mg_catch},
     {"revenge part one", "theyre taking revenge....", "Golpea con [2nd]", mg_revenge1},
     {"don't touch the red", "dont touch the red wawas!!!", "Llega a la bandera", mg_redwawas},
-    {"survive the dogs", "survive the dogs for 30 seconds", "Esquiva a los perros", mg_dogs},
+    {"survive the dogs", "survive the dogs for 30 seconds", "Eres un wawa: esquiva!", mg_dogs},
     {"crush the wawas", "crush th wawas before they get to the end!!!!", "Baja la prensa con abajo", mg_crush},
     {"gameboy", "gameboy", "Salta con [2nd] o arriba", mg_gameboy},
     {"rob the wawa", "rob the wawa", "Esquiva luces y balas", mg_rob},

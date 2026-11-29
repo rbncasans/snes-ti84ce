@@ -335,7 +335,7 @@ static void credits(void) {
         text_center("por aidenkp11", 72, 2, C_WHITE);
         text_center("(Scratch / TurboWarp / Game Jolt)", 94, 1, C_LGREY);
         text_center("Port para TI-84 Plus CE:", 120, 1, C_LGREY);
-        text_center("Ruben y Claude", 134, 2, C_WHITE);
+        text_center("EduCaal y Claude", 134, 2, C_WHITE);
         text_center("Port no oficial hecho por fans,", 166, 1, C_LGREY);
         text_center("con el permiso del autor para", 178, 1, C_LGREY);
         text_center("hacer remixes y ports.", 190, 1, C_LGREY);
@@ -348,7 +348,7 @@ static void credits(void) {
 
 /* ---------------- Pantalla de título ---------------- */
 #define TITLE_WAWAS 8
-static const char *main_items[] = {"JUGAR", "CREDITOS", "SALIR"};
+static const char *main_items[] = {"JUGAR", "CREDITOS", "FUNNY: NO", "SALIR"};
 static const char *play_items[] = {"MODO CLASICO", "MODO ENDLESS", "VOLVER"};
 static const char *play_desc[] = {
     "El modo original. 12 stages.",
@@ -375,7 +375,7 @@ int main(void) {
     wait_release();
     for (;;) {
         const char **items = play_menu ? play_items : main_items;
-        int nitems = 3;
+        int nitems = play_menu ? 3 : 4;
 
         input_read();
         if (in.quit_p) {
@@ -393,6 +393,10 @@ int main(void) {
             } else {
                 if (sel == 0) { play_menu = true; sel = 0; }
                 else if (sel == 1) credits();
+                else if (sel == 2) {
+                    set_funny(!g_funny);
+                    main_items[2] = g_funny ? "FUNNY: SI" : "FUNNY: NO";
+                }
                 else break;
             }
             wait_release();
@@ -417,9 +421,9 @@ int main(void) {
         gfx_TransparentSprite(spr_wawa_big, 128, 72 - (boing ? 4 : 0) + ((t / 15) & 1));
 
         gfx_SetColor(C_BLACK);
-        gfx_FillRectangle(70, 140, 180, 58);
-        gfx_SetColor(C_GREY);
-        gfx_Rectangle(70, 140, 180, 58);
+        gfx_FillRectangle(70, 140, 180, 6 + nitems * 17);
+        gfx_SetColor(g_funny ? C_PINK : C_GREY);
+        gfx_Rectangle(70, 140, 180, 6 + nitems * 17);
         for (i = 0; i < nitems; i++) {
             int y = 147 + i * 17;
             if (i == sel) {
@@ -430,6 +434,7 @@ int main(void) {
             text_center(items[i], y, 1, i == sel ? C_YELLOW : C_WHITE);
         }
         if (play_menu) text_center(play_desc[sel], 206, 1, C_BLACK);
+        else if (g_funny) text_center("modo Funny activado!", 216, 1, C_PURPLE);
         text_center("original: aidenkp11 - port fan", 226, 1, C_GREY);
         frame_end();
     }
