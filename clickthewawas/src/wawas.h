@@ -81,7 +81,7 @@ void hud_draw(const char *label, int value, int goal, int frames_left, int total
 void hud_flash_damage(void);
 
 /* ---------- Minijuegos ---------- */
-typedef enum { RES_WIN, RES_LOSE, RES_QUIT } result_t;
+typedef enum { RES_WIN, RES_LOSE, RES_QUIT, RES_SECRET } result_t;  /* SECRET: dejaste 6 wawas -> Catface */
 
 #define NUM_STAGES 12
 

@@ -148,7 +148,8 @@ result_t mg_click(void) {
             }
         }
         if (clicked >= goal) return RES_WIN;
-        if (--t <= 0) return RES_LOSE;
+        /* secreto: deja exactamente 6 wawas al acabar el tiempo -> Catface */
+        if (--t <= 0) return goal - clicked == 6 ? RES_SECRET : RES_LOSE;
 
         gfx_FillScreen(C_WHITE);
         for (i = 0; i < goal; i++) draw_obj_wawa24(&w[i]);
@@ -1094,7 +1095,9 @@ result_t mg_rob(void) {
  * ====================================================================== */
 #define ORB_MAX 96
 #define PB_MAX 6
-#define CF_HP 100
+#define CF_HP 200      /* vida de Catface */
+#define CF_PHASE2 50   /* la fase 2 empieza aquí */
+#define CF_LIFE 200    /* vida del jugador */
 
 static const int16_t cos32[32] = {256,251,237,213,181,142,98,50,0,-50,-98,-142,-181,-213,-237,-251,-256,-251,-237,-213,-181,-142,-98,-50,0,50,98,142,181,213,237,251};
 static const int16_t sin32[32] = {0,50,98,142,181,213,237,251,256,251,237,213,181,142,98,50,0,-50,-98,-142,-181,-213,-237,-251,-256,-251,-237,-213,-181,-142,-98,-50};
@@ -1114,7 +1117,7 @@ typedef struct {
 } cf_attack_t;
 
 static orb_t orbs[ORB_MAX];
-static int cf_hearts;
+static int cf_life;
 
 static void orb_spawn(int x, int y, int vx, int vy, uint8_t kind, uint8_t timer) {
     int i;
@@ -1127,7 +1130,7 @@ static void orb_spawn(int x, int y, int vx, int vy, uint8_t kind, uint8_t timer)
         orbs[i].vy = vy;
         orbs[i].timer = timer;
         /* bola de curación: más probable con poca vida */
-        if (kind == ORB_HIT && rnd(0, 99) < (6 - cf_hearts) * 4) kind = ORB_HEAL;
+        if (kind == ORB_HIT && rnd(0, 99) < (CF_LIFE - cf_life) / 10) kind = ORB_HEAL;
         orbs[i].kind = kind;
         return;
     }
@@ -1266,7 +1269,7 @@ result_t mg_catface(void) {
     const int nslots = g_funny ? 2 : 1;
 
     if (!cf_intro()) return RES_QUIT;
-    cf_hearts = 6;
+    cf_life = CF_LIFE;
     for (i = 0; i < ORB_MAX; i++) orbs[i].alive = false;
     for (i = 0; i < PB_MAX; i++) pb[i].alive = false;
     atk[0].on = atk[1].on = false;
@@ -1277,7 +1280,7 @@ result_t mg_catface(void) {
         input_read();
         if (in.quit_p) return RES_QUIT;
         frame++;
-        move_player(&px, &py, 3, 14, 18, HUD_H);
+        move_player(&px, &py, 3, 16, 16, HUD_H);
         ccx = cx + CATFACE_W / 2;
         ccy = cy + CATFACE_H / 2;
 
@@ -1287,10 +1290,10 @@ result_t mg_catface(void) {
             for (i = 0; i < PB_MAX; i++) {
                 if (pb[i].alive) continue;
                 pb[i].alive = true;
-                pb[i].x = FX(px + 7);
+                pb[i].x = FX(px + 8);
                 pb[i].y = FX(py + 8);
-                aim(px + 7, py + 8, ccx, ccy, FX(6), &pb[i].vx, &pb[i].vy);
-                cool = 6;
+                aim(px + 8, py + 8, ccx, ccy, FX(6), &pb[i].vx, &pb[i].vy);
+                cool = 4;
                 break;
             }
         }
@@ -1310,8 +1313,8 @@ result_t mg_catface(void) {
         }
         if (hit) hit--;
 
-        /* a 40 de vida: grita y se cura hasta 100 (fase 2) */
-        if (!phase2 && hp <= 40) {
+        /* a 50 de vida: grita y se cura entera (fase 2) */
+        if (!phase2 && hp <= CF_PHASE2) {
             phase2 = true;
             scream = SEC(2);
             atk[0].on = atk[1].on = false;
@@ -1319,7 +1322,7 @@ result_t mg_catface(void) {
         }
         if (scream) {
             scream--;
-            if (hp < CF_HP && (scream & 1)) hp++;
+            hp = hp + 3 < CF_HP ? hp + 3 : CF_HP;
             if (!scream) gap = 20;
         }
         if (phase2 && hp <= 0) return RES_WIN;
@@ -1343,7 +1346,7 @@ result_t mg_catface(void) {
             if (tele) tele--;
             else
                 for (i = 0; i < nslots; i++)
-                    if (atk[i].on) attack_step(&atk[i], ccx, ccy, px + 7, py + 9);
+                    if (atk[i].on) attack_step(&atk[i], ccx, ccy, px + 8, py + 8);
         }
 
         /* bolas */
@@ -1364,23 +1367,23 @@ result_t mg_catface(void) {
             oy = PX(o->y);
             if (ox < -6 || ox > SCR_W + 6 || oy < HUD_H - 6 || oy > SCR_H + 6) { o->alive = false; continue; }
             if (o->kind == ORB_BOOM) {
-                if (!inv && o->timer > 4 && overlap(px, py + 2, 14, 14, ox - 10, oy - 10, 20, 20)) {
-                    cf_hearts--;
-                    inv = 30;
+                if (!inv && o->timer > 4 && overlap(px + 1, py + 1, 14, 14, ox - 10, oy - 10, 20, 20)) {
+                    cf_life -= 20;
+                    inv = 20;
                 }
-            } else if (o->kind != ORB_BOMB && overlap(px + 2, py + 4, 10, 10, ox - 3, oy - 3, 6, 6)) {
+            } else if (o->kind != ORB_BOMB && overlap(px + 3, py + 3, 10, 10, ox - 3, oy - 3, 6, 6)) {
                 if (o->kind == ORB_HEAL) {
-                    if (cf_hearts < 6) cf_hearts++;
+                    cf_life = cf_life + 10 < CF_LIFE ? cf_life + 10 : CF_LIFE;
                     o->alive = false;
                 } else if (!inv) {
-                    cf_hearts--;
-                    inv = 30;
+                    cf_life -= 10;
+                    inv = 20;
                     o->alive = false;
                 }
             }
         }
         if (inv) inv--;
-        if (cf_hearts <= 0) return RES_LOSE;
+        if (cf_life <= 0) return RES_LOSE;
 
         /* dibujo */
         {
@@ -1409,16 +1412,20 @@ result_t mg_catface(void) {
             gfx_SetColor(C_LBLUE);
             for (i = 0; i < PB_MAX; i++)
                 if (pb[i].alive) gfx_FillRectangle(PX(pb[i].x) - 1, PX(pb[i].y) - 1, 3, 3);
-            if (!(inv & 2)) gfx_TransparentSprite(spr_player, px, py);
+            if (!(inv & 2)) gfx_TransparentSprite(spr_wawa16[W_NORMAL], px, py);
             if (scream) text_center("AAAAAAAAAAH!!", 120 + sy, 3, (scream & 4) ? C_RED : C_WHITE);
         }
-        hud_draw(NULL, 0, -1, 0, 0, cf_hearts, 6);
+        hud_draw(NULL, 0, -1, 0, 0, 0, 0);
+        text_at("VIDA", 230, 4, C_WHITE);
+        gfx_SetTextFGColor(cf_life <= 50 ? C_RED : C_WHITE);
+        gfx_SetTextXY(266, 4);
+        gfx_PrintInt(cf_life > 0 ? cf_life : 0, 3);
         text_at(g_funny ? "GAMERFACE" : "CATFACE", 4, 4, C_RED);
         gfx_SetColor(C_BLACK);
         gfx_FillRectangle(76, 4, 70, 8);
         gfx_SetColor(phase2 ? C_RED : C_ORANGE);
         gfx_FillRectangle(77, 5, hp * 68 / CF_HP, 6);
-        if (inv > 26) hud_flash_damage();
+        if (inv > 16) hud_flash_damage();
         frame_end();
     }
 }

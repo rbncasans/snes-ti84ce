@@ -213,6 +213,9 @@ static void ending(void) {
     }
 }
 
+static bool catface_mode(void);
+static result_t catface_once(void);
+
 /* ---------------- Modo clásico ---------------- */
 /* Devuelve true si se superó, false si el jugador volvió al menú */
 static bool run_stage(int stage) {
@@ -227,6 +230,11 @@ static bool run_stage(int stage) {
         wait_release();
         r = minigames[stage].play();
         if (r == RES_QUIT) return false;
+        if (r == RES_SECRET) {      /* dejaste 6 wawas: pelea secreta */
+            if (!catface_mode()) return false;
+            stage_clear();
+            return true;
+        }
         if (r == RES_WIN) {
             stage_clear();
             return true;
@@ -298,6 +306,7 @@ static void endless_mode(void) {
         if (!prompt(&minigames[idx], header, lives)) break;
         wait_release();
         r = minigames[idx].play();
+        if (r == RES_SECRET) r = catface_once();
         if (r == RES_QUIT) break;
         if (r == RES_WIN) {
             score++;
@@ -334,18 +343,23 @@ static void catface_win(void) {
     }
 }
 
-static void catface_mode(void) {
+/* Se llega dejando exactamente 6 wawas en "click the wawas" */
+static result_t catface_once(void) {
+    result_t r;
+    if (!prompt(&catface_fight, "???", -1)) return RES_QUIT;
+    wait_release();
+    r = catface_fight.play();
+    if (r == RES_WIN) catface_win();
+    return r;
+}
+
+/* Modo clásico: con reintento. Devuelve true si ganaste. */
+static bool catface_mode(void) {
     for (;;) {
-        result_t r;
-        if (!prompt(&catface_fight, "JEFE", -1)) return;
-        wait_release();
-        r = catface_fight.play();
-        if (r == RES_QUIT) return;
-        if (r == RES_WIN) {
-            catface_win();
-            return;
-        }
-        if (!game_over(-1, 0)) return;
+        result_t r = catface_once();
+        if (r == RES_QUIT) return false;
+        if (r == RES_WIN) return true;
+        if (!game_over(-1, 0)) return false;
     }
 }
 
@@ -379,11 +393,10 @@ static void credits(void) {
 #define TITLE_WAWAS 8
 enum { MENU_MAIN, MENU_PLAY, MENU_OPTIONS };
 static const char *main_items[] = {"PLAY", "OPTIONS", "EXIT"};
-static const char *play_items[] = {"MODO CLASICO", "MODO ENDLESS", "JEFE: CATFACE", "VOLVER"};
+static const char *play_items[] = {"MODO CLASICO", "MODO ENDLESS", "VOLVER"};
 static const char *play_desc[] = {
     "El modo original. 12 stages.",
     "Aguanta todo lo que puedas!",
-    "Pelea contra Catface enfadado.",
     "",
 };
 static const char *options_items[] = {"FUNNY: NO", "CREDITOS", "VOLVER"};
@@ -407,7 +420,7 @@ int main(void) {
     wait_release();
     for (;;) {
         const char **items = menu == MENU_PLAY ? play_items : (menu == MENU_OPTIONS ? options_items : main_items);
-        int nitems = menu == MENU_PLAY ? 4 : 3;
+        int nitems = 3;
 
         input_read();
         if (in.quit_p) {
@@ -422,7 +435,6 @@ int main(void) {
             if (menu == MENU_PLAY) {
                 if (sel == 0) classic_mode();
                 else if (sel == 1) endless_mode();
-                else if (sel == 2) catface_mode();
                 else { menu = MENU_MAIN; sel = 0; }
             } else if (menu == MENU_OPTIONS) {
                 if (sel == 0) {
@@ -473,9 +485,9 @@ int main(void) {
             }
             text_center(items[i], y, 1, i == sel ? C_YELLOW : C_WHITE);
         }
-        if (menu == MENU_PLAY) text_center(play_desc[sel], 216, 1, C_BLACK);
-        else if (g_funny) text_center("modo Funny activado!", 216, 1, C_PURPLE);
-        text_center("original: aidenkp11 - port fan", 226, 1, C_GREY);
+        if (menu == MENU_PLAY) text_center(play_desc[sel], 212, 1, C_BLACK);
+        else if (g_funny) text_center("modo Funny activado!", 212, 1, C_PURPLE);
+        text_center("original: aidenkp11 - port fan", 228, 1, C_GREY);
         frame_end();
     }
 
