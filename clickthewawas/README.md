@@ -32,7 +32,7 @@ En el menú principal hay tres botones: **PLAY**, **OPTIONS** y **EXIT**.
 
 Es secreta: en *click the wawas* deja que se acabe el tiempo con **exactamente 6 wawas** sin clicar y empieza la pelea (en el modo clásico y en el endless). Está basada en la [página de Catface de la wiki](https://click-the-wawas.fandom.com/wiki/Catface).
 
-Juegas como un wawa con **200 de vida** (en número, arriba a la derecha) y atacas disparando: mantén `[2nd]` y el disparo apunta solo. Catface también tiene **200 de vida**. Lanza bolas rojas (directas, en anillos, en espiral y cayendo del techo; cada una quita 10) y se teletransporta entre ataques. Las bolas verdes te curan 10. Cuando le quedan **50** de vida grita, se regenera entera y en la segunda fase añade bolas que explotan (quitan 20). En modo Funny es *Gamer Catface*: dos ataques a la vez y un ataque de francotirador en la segunda fase. Si la ganas en el modo clásico, cuenta como superado el stage 1.
+Juegas como un wawa con **200 de vida** (en número, arriba a la derecha) y atacas disparando: mantén `[2nd]` y el disparo apunta solo. Catface también tiene **200 de vida**. Lanza bolas rojas (directas, en anillos, en espiral y cayendo del techo; cada una quita 10) y se teletransporta entre ataques. Las bolas verdes te curan 10. Cuando le quedan **50** de vida grita, se regenera entera y en la segunda fase añade bolas que explotan (quitan 20). En modo Funny es *Gamer Catface*: dos ataques a la vez y un ataque de francotirador en la segunda fase. Si le ganas, vuelves al menú principal.
 
 ## Los 12 stages
 

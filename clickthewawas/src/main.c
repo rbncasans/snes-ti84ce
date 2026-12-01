@@ -231,9 +231,8 @@ static bool run_stage(int stage) {
         r = minigames[stage].play();
         if (r == RES_QUIT) return false;
         if (r == RES_SECRET) {      /* dejaste 6 wawas: pelea secreta */
-            if (!catface_mode()) return false;
-            stage_clear();
-            return true;
+            catface_mode();         /* ganes o no, vuelves al menú principal */
+            return false;
         }
         if (r == RES_WIN) {
             stage_clear();
@@ -306,7 +305,14 @@ static void endless_mode(void) {
         if (!prompt(&minigames[idx], header, lives)) break;
         wait_release();
         r = minigames[idx].play();
-        if (r == RES_SECRET) r = catface_once();
+        if (r == RES_SECRET) {
+            r = catface_once();
+            if (r == RES_WIN) {     /* ganar a Catface te manda al menú principal */
+                score++;
+                if (score > load_best()) save_best(score);
+                break;
+            }
+        }
         if (r == RES_QUIT) break;
         if (r == RES_WIN) {
             score++;
