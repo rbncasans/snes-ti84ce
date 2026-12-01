@@ -1081,6 +1081,352 @@ result_t mg_rob(void) {
     }
 }
 
+/* ======================================================================
+ * JEFE: Catface (enfadado), según la wiki del juego original:
+ *   - Solo ataca con bolas (orbs) que se mueven un poco temblando. Algunas
+ *     son verdes y curan; salen más cuanto menos vida te queda.
+ *   - Fase 1: bolas directas, anillos, espiral y bolas que caen del techo.
+ *   - Con 40 de vida grita, recupera la vida hasta 100 y empieza la fase 2,
+ *     que añade bolas que explotan por toda la pantalla.
+ *   - En modo Funny lanza dos ataques a la vez y en la fase 2 usa un
+ *     francotirador (10 disparos muy rápidos).
+ *   Tú: cuadrado azul con 6 vidas. Mantén [2nd] para disparar a Catface.
+ * ====================================================================== */
+#define ORB_MAX 96
+#define PB_MAX 6
+#define CF_HP 100
+
+static const int16_t cos32[32] = {256,251,237,213,181,142,98,50,0,-50,-98,-142,-181,-213,-237,-251,-256,-251,-237,-213,-181,-142,-98,-50,0,50,98,142,181,213,237,251};
+static const int16_t sin32[32] = {0,50,98,142,181,213,237,251,256,251,237,213,181,142,98,50,0,-50,-98,-142,-181,-213,-237,-251,-256,-251,-237,-213,-181,-142,-98,-50};
+
+enum { ORB_HIT, ORB_HEAL, ORB_BOMB, ORB_BOOM };
+enum { ATK_DIRECT, ATK_PATTERN, ATK_SPIRAL, ATK_FALL, ATK_EXPLODE, ATK_SNIPER };
+
+typedef struct {
+    int x, y, vx, vy;
+    uint8_t kind, timer;
+    bool alive;
+} orb_t;
+
+typedef struct {
+    int id, t, n, made, rot;
+    bool on;
+} cf_attack_t;
+
+static orb_t orbs[ORB_MAX];
+static int cf_hearts;
+
+static void orb_spawn(int x, int y, int vx, int vy, uint8_t kind, uint8_t timer) {
+    int i;
+    for (i = 0; i < ORB_MAX; i++) {
+        if (orbs[i].alive) continue;
+        orbs[i].alive = true;
+        orbs[i].x = x;
+        orbs[i].y = y;
+        orbs[i].vx = vx;
+        orbs[i].vy = vy;
+        orbs[i].timer = timer;
+        /* bola de curación: más probable con poca vida */
+        if (kind == ORB_HIT && rnd(0, 99) < (6 - cf_hearts) * 4) kind = ORB_HEAL;
+        orbs[i].kind = kind;
+        return;
+    }
+}
+
+static void attack_start(cf_attack_t *a, int id) {
+    a->on = true;
+    a->id = id;
+    a->t = 0;
+    a->made = 0;
+    a->rot = rnd(0, 31);
+    switch (id) {
+        case ATK_DIRECT: a->n = rnd(8, 16); break;
+        case ATK_PATTERN: a->n = 8; break;
+        case ATK_SPIRAL: a->n = 19; break;
+        case ATK_FALL: a->n = rnd(15, 25); break;
+        case ATK_EXPLODE: a->n = rnd(30, 45); break;
+        default: a->n = 10; break;
+    }
+}
+
+/* Un paso de un ataque. (cx, cy) = centro de Catface; (tx, ty) = jugador */
+static void attack_step(cf_attack_t *a, int cx, int cy, int tx, int ty) {
+    int vx, vy, k, i;
+    switch (a->id) {
+        case ATK_DIRECT:   /* bolas directas al jugador */
+            if (a->t % 4 == 0 && a->made < a->n) {
+                aim(cx, cy, tx + rnd(-12, 12), ty + rnd(-12, 12), 3 * 256, &vx, &vy);
+                orb_spawn(FX(cx), FX(cy), vx, vy, ORB_HIT, 0);
+                a->made++;
+            }
+            if (a->made >= a->n) a->on = false;
+            break;
+        case ATK_PATTERN:  /* 8 anillos de 5-7 bolas, cada 0,25 s */
+            if (a->t % 8 == 0 && a->made < a->n) {
+                k = rnd(5, 7);
+                for (i = 0; i < k; i++) {
+                    int ang = (a->rot + i * 32 / k) & 31;
+                    orb_spawn(FX(cx), FX(cy), cos32[ang] * 2, sin32[ang] * 2, ORB_HIT, 0);
+                }
+                a->rot += 3;
+                a->made++;
+            }
+            if (a->made >= a->n) a->on = false;
+            break;
+        case ATK_SPIRAL:   /* espiral de 19 bolas */
+            if (a->t % 2 == 0 && a->made < a->n) {
+                int ang = (a->rot + a->made * 3) & 31;
+                orb_spawn(FX(cx), FX(cy), cos32[ang] * 5 / 2, sin32[ang] * 5 / 2, ORB_HIT, 0);
+                a->made++;
+            }
+            if (a->made >= a->n) a->on = false;
+            break;
+        case ATK_FALL:     /* caen del techo hacia donde estás */
+            if (a->t % 3 == 0 && a->made < a->n) {
+                orb_spawn(FX(clampi(tx + rnd(-40, 40), 4, SCR_W - 4)), FX(HUD_H + 2), rnd(-40, 40), FX(3), ORB_HIT, 0);
+                a->made++;
+            }
+            if (a->made >= a->n) a->on = false;
+            break;
+        case ATK_EXPLODE:  /* bolas por todas partes que explotan a los 0,4 s */
+            if (a->t < 30 && a->made < a->n) {
+                for (i = 0; i < 2 && a->made < a->n; i++, a->made++)
+                    orb_spawn(FX(rnd(8, SCR_W - 8)), FX(rnd(HUD_H + 8, SCR_H - 8)), 0, 0, ORB_BOMB, 12);
+            }
+            if (a->made >= a->n) a->on = false;
+            break;
+        default:           /* francotirador (Gamer Catface) */
+            if (a->t % 2 == 0 && a->made < a->n) {
+                aim(cx, cy, tx, ty, 7 * 256, &vx, &vy);
+                orb_spawn(FX(cx), FX(cy), vx, vy, ORB_HIT, 0);
+                a->made++;
+            }
+            if (a->made >= a->n) a->on = false;
+            break;
+    }
+    a->t++;
+}
+
+static const char *const cf_lines[] = {
+    "Ah, look at who it is.",
+    "I'm talking about you,",
+    "You enjoy this game and its confines.",
+    "Since you enjoy fun so much, how about a fight?",
+    "That should keep you entertained.",
+};
+static const char *const gamer_lines[] = {
+    "le player!!!!1",
+    "i chalengz you to fight me!!!",
+    "because u like game!",
+    "i thibk idk",
+    "whatevs FIGHT ME",
+};
+
+static void cf_draw_face(int x, int y, int glow, uint8_t color) {
+    gfx_SetColor(color);
+    gfx_FillCircle(x + CATFACE_W / 2, y + CATFACE_H / 2, CATFACE_H / 2 + glow);
+    gfx_TransparentSprite(spr_catface, x, y);
+}
+
+/* Diálogo antes de la pelea; devuelve false si el jugador sale */
+static bool cf_intro(void) {
+    const char *const *lines = g_funny ? gamer_lines : cf_lines;
+    int line = 0, t = 0;
+    wait_release();
+    while (line < 5) {
+        input_read();
+        if (in.quit_p) return false;
+        t++;
+        if (in.ok_p && t > 6) { line++; t = 0; continue; }
+        if (t > SEC(3)) { line++; t = 0; continue; }
+        gfx_FillScreen(C_BLACK);
+        cf_draw_face((SCR_W - CATFACE_W) / 2 + rnd(-1, 1), 50 + rnd(-1, 1), 4 + line * 2, C_DRED);
+        gfx_SetTextScale(1, 1);
+        {
+            /* el texto aparece letra a letra */
+            char buf[52];
+            int n = t / 2, k;
+            for (k = 0; k < n && lines[line][k] && k < 51; k++) buf[k] = lines[line][k];
+            buf[k] = '\0';
+            text_center(buf, 170, 1, g_funny ? C_YELLOW : C_RED);
+        }
+        text_center("[2nd]", 222, 1, C_DGREY);
+        frame_end();
+    }
+    return true;
+}
+
+result_t mg_catface(void) {
+    cf_attack_t atk[2];
+    obj_t pb[PB_MAX];
+    int px = 153, py = 200, inv = 0, i, cool = 0, frame = 0;
+    int cx = (SCR_W - CATFACE_W) / 2, cy = HUD_H + 10;
+    int hp = CF_HP, gap = SEC(1), tele = 0, scream = 0, hit = 0;
+    bool phase2 = false;
+    const int nslots = g_funny ? 2 : 1;
+
+    if (!cf_intro()) return RES_QUIT;
+    cf_hearts = 6;
+    for (i = 0; i < ORB_MAX; i++) orbs[i].alive = false;
+    for (i = 0; i < PB_MAX; i++) pb[i].alive = false;
+    atk[0].on = atk[1].on = false;
+    wait_release();
+
+    for (;;) {
+        int ccx, ccy;
+        input_read();
+        if (in.quit_p) return RES_QUIT;
+        frame++;
+        move_player(&px, &py, 3, 14, 18, HUD_H);
+        ccx = cx + CATFACE_W / 2;
+        ccy = cy + CATFACE_H / 2;
+
+        /* disparos del jugador (mantén [2nd]) */
+        if (cool) cool--;
+        if (in.act && !cool && !scream) {
+            for (i = 0; i < PB_MAX; i++) {
+                if (pb[i].alive) continue;
+                pb[i].alive = true;
+                pb[i].x = FX(px + 7);
+                pb[i].y = FX(py + 8);
+                aim(px + 7, py + 8, ccx, ccy, FX(6), &pb[i].vx, &pb[i].vy);
+                cool = 6;
+                break;
+            }
+        }
+        for (i = 0; i < PB_MAX; i++) {
+            int bx, by;
+            if (!pb[i].alive) continue;
+            pb[i].x += pb[i].vx;
+            pb[i].y += pb[i].vy;
+            bx = PX(pb[i].x);
+            by = PX(pb[i].y);
+            if (bx < 0 || bx >= SCR_W || by < HUD_H || by >= SCR_H) { pb[i].alive = false; continue; }
+            if (!tele && overlap(bx - 1, by - 1, 3, 3, cx + 4, cy + 4, CATFACE_W - 8, CATFACE_H - 8)) {
+                pb[i].alive = false;
+                hit = 4;
+                if (!scream) hp--;
+            }
+        }
+        if (hit) hit--;
+
+        /* a 40 de vida: grita y se cura hasta 100 (fase 2) */
+        if (!phase2 && hp <= 40) {
+            phase2 = true;
+            scream = SEC(2);
+            atk[0].on = atk[1].on = false;
+            for (i = 0; i < ORB_MAX; i++) orbs[i].alive = false;
+        }
+        if (scream) {
+            scream--;
+            if (hp < CF_HP && (scream & 1)) hp++;
+            if (!scream) gap = 20;
+        }
+        if (phase2 && hp <= 0) return RES_WIN;
+
+        /* ataques: se teletransporta y empieza uno nuevo */
+        if (!scream) {
+            bool busy = false;
+            for (i = 0; i < nslots; i++) if (atk[i].on) busy = true;
+            if (!busy && --gap <= 0) {
+                int nkinds = phase2 ? (g_funny ? 6 : 5) : 4;
+                cx = rnd(10, SCR_W - CATFACE_W - 10);
+                cy = rnd(HUD_H + 4, 90);
+                tele = 8;
+                for (i = 0; i < nslots; i++) {
+                    int id = rnd(0, nkinds - 1);
+                    if (i == 1 && id == atk[0].id) id = (id + 1) % nkinds;
+                    attack_start(&atk[i], id);
+                }
+                gap = phase2 ? 22 : 34;
+            }
+            if (tele) tele--;
+            else
+                for (i = 0; i < nslots; i++)
+                    if (atk[i].on) attack_step(&atk[i], ccx, ccy, px + 7, py + 9);
+        }
+
+        /* bolas */
+        for (i = 0; i < ORB_MAX; i++) {
+            orb_t *o = &orbs[i];
+            int ox, oy;
+            if (!o->alive) continue;
+            if (o->kind == ORB_BOMB) {
+                if (--o->timer == 0) { o->kind = ORB_BOOM; o->timer = 8; }
+            } else if (o->kind == ORB_BOOM) {
+                if (--o->timer == 0) { o->alive = false; continue; }
+            } else {
+                /* movimiento un poco tembloroso */
+                o->x += o->vx + sin32[(frame * 3 + i * 7) & 31] / 3;
+                o->y += o->vy + cos32[(frame * 3 + i * 5) & 31] / 3;
+            }
+            ox = PX(o->x);
+            oy = PX(o->y);
+            if (ox < -6 || ox > SCR_W + 6 || oy < HUD_H - 6 || oy > SCR_H + 6) { o->alive = false; continue; }
+            if (o->kind == ORB_BOOM) {
+                if (!inv && o->timer > 4 && overlap(px, py + 2, 14, 14, ox - 10, oy - 10, 20, 20)) {
+                    cf_hearts--;
+                    inv = 30;
+                }
+            } else if (o->kind != ORB_BOMB && overlap(px + 2, py + 4, 10, 10, ox - 3, oy - 3, 6, 6)) {
+                if (o->kind == ORB_HEAL) {
+                    if (cf_hearts < 6) cf_hearts++;
+                    o->alive = false;
+                } else if (!inv) {
+                    cf_hearts--;
+                    inv = 30;
+                    o->alive = false;
+                }
+            }
+        }
+        if (inv) inv--;
+        if (cf_hearts <= 0) return RES_LOSE;
+
+        /* dibujo */
+        {
+            int sx = scream ? rnd(-4, 4) : 0, sy = scream ? rnd(-4, 4) : 0;
+            gfx_FillScreen(C_BLACK);
+            gfx_SetColor(C_DGREY);   /* estática */
+            for (i = 0; i < 40; i++) gfx_SetPixel(rnd(0, SCR_W - 1), rnd(HUD_H, SCR_H - 1));
+            if (!(tele & 2))   /* al recibir un golpe el brillo parpadea en blanco */
+                cf_draw_face(cx + sx, cy + sy, phase2 ? 6 : 2, (hit & 2) ? C_WHITE : C_DRED);
+            for (i = 0; i < ORB_MAX; i++) {
+                orb_t *o = &orbs[i];
+                int ox, oy;
+                if (!o->alive) continue;
+                ox = PX(o->x) + sx;
+                oy = PX(o->y) + sy;
+                switch (o->kind) {
+                    case ORB_HEAL: gfx_SetColor(C_GREEN); gfx_FillCircle(ox, oy, 3); break;
+                    case ORB_BOMB: gfx_SetColor((o->timer & 2) ? C_RED : C_DRED); gfx_Circle(ox, oy, 6); break;
+                    case ORB_BOOM: gfx_SetColor(C_ORANGE); gfx_FillCircle(ox, oy, 10 - o->timer); break;
+                    default:
+                        gfx_SetColor(C_RED); gfx_FillCircle(ox, oy, 3);
+                        gfx_SetColor(C_WHITE); gfx_SetPixel(ox - 1, oy - 1);
+                        break;
+                }
+            }
+            gfx_SetColor(C_LBLUE);
+            for (i = 0; i < PB_MAX; i++)
+                if (pb[i].alive) gfx_FillRectangle(PX(pb[i].x) - 1, PX(pb[i].y) - 1, 3, 3);
+            if (!(inv & 2)) gfx_TransparentSprite(spr_player, px, py);
+            if (scream) text_center("AAAAAAAAAAH!!", 120 + sy, 3, (scream & 4) ? C_RED : C_WHITE);
+        }
+        hud_draw(NULL, 0, -1, 0, 0, cf_hearts, 6);
+        text_at(g_funny ? "GAMERFACE" : "CATFACE", 4, 4, C_RED);
+        gfx_SetColor(C_BLACK);
+        gfx_FillRectangle(76, 4, 70, 8);
+        gfx_SetColor(phase2 ? C_RED : C_ORANGE);
+        gfx_FillRectangle(77, 5, hp * 68 / CF_HP, 6);
+        if (inv > 26) hud_flash_damage();
+        frame_end();
+    }
+}
+
+const minigame_t catface_fight = {
+    "catface", "DEATH IS NO ESCAPE", "Mantén [2nd] para disparar", mg_catface,
+};
+
 /* ====================================================================== */
 const minigame_t minigames[NUM_STAGES] = {
     {"click the wawas", "click the wawas!!", "Haz clic en todos los wawas", mg_click},

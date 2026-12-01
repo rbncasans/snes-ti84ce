@@ -33,6 +33,7 @@ extern gfx_sprite_t *spr_dead16;
 extern gfx_sprite_t *spr_dead24;
 extern gfx_sprite_t *spr_dog_r, *spr_dog_l;
 extern gfx_sprite_t *spr_petro;
+extern gfx_sprite_t *spr_catface;
 extern gfx_sprite_t *spr_dog_petro;  /* perros de survive the dogs */
 extern gfx_sprite_t *spr_player;
 extern gfx_sprite_t *spr_spike;
@@ -105,5 +106,7 @@ result_t mg_crush(void);
 result_t mg_gameboy(void);
 result_t mg_rob(void);
 result_t mg_revenge2(void);
+result_t mg_catface(void);
+extern const minigame_t catface_fight;
 
 #endif

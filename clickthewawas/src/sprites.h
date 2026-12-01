@@ -33,5 +33,8 @@ extern const uint8_t spr_petro_data[1922];
 extern const uint8_t spr_petro_small_data[482];
 #define DOG_W 15
 #define DOG_H 32
+extern const uint8_t spr_catface_data[2840];
+#define CATFACE_W 43
+#define CATFACE_H 66
 
 #endif

@@ -4,6 +4,7 @@ Genera src/sprites.c y src/sprites.h a partir de las imágenes de assets/.
 
   assets/wawa.png       foto del wawa (se recorta el gato y se quita el fondo)
   assets/petrovich.png  Petrovich (PNG con transparencia)
+  assets/catface.webp   Catface enfadado (jefe)
 
 Uso (desde la carpeta clickthewawas):  python3 tools/make_sprites.py
 Necesita Pillow. Los .c/.h generados se suben al repo, así que la
@@ -153,6 +154,10 @@ def main():
     small = petro_src.copy()
     small.thumbnail((16, 32), Image.LANCZOS)
     sprites.append(("petro_small", harden(small)))
+    # Catface (enfadado), jefe
+    cf = Image.open(ASSETS / "catface.webp").convert("RGBA")
+    cf.thumbnail((44, 66), Image.LANCZOS)
+    sprites.append(("catface", harden(cf)))
 
     # Paleta común para todas las imágenes
     opaque = []
@@ -196,6 +201,9 @@ def main():
         if name == "petro":
             h.append(f"#define PETRO_W {w}")
             h.append(f"#define PETRO_H {hh}")
+        if name == "catface":
+            h.append(f"#define CATFACE_W {w}")
+            h.append(f"#define CATFACE_H {hh}")
         if name == "petro_small":
             h.append(f"#define DOG_W {w}")
             h.append(f"#define DOG_H {hh}")

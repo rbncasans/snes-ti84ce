@@ -18,6 +18,7 @@ gfx_sprite_t *spr_dead24;
 gfx_sprite_t *spr_dog_r, *spr_dog_l;
 gfx_sprite_t *spr_petro;
 gfx_sprite_t *spr_dog_petro;
+gfx_sprite_t *spr_catface;
 gfx_sprite_t *spr_player;
 gfx_sprite_t *spr_spike;
 gfx_sprite_t *spr_cactus;
@@ -71,6 +72,55 @@ static const uint8_t *const wawa24_data[W_NUM] = {
 /* ---------------- Modo Funny ---------------- */
 bool g_funny;
 
+/* Paleta normal y 8 paletas de "luz de discoteca" (todo cambia de color) */
+#define DISCO_STEPS 8
+static uint16_t base_pal[256];
+static uint16_t disco_pal[DISCO_STEPS][256];
+static uint8_t disco_step, disco_tick;
+
+/* Giro de tono (matriz x256) y color de la luz de cada paso */
+static const int16_t hue_rot[DISCO_STEPS][9] = {
+    {256, 0, 0, 0, 256, 0, 0, 0, 256},
+    {158, -76, 173, 42, 260, -46, -126, 183, 199},
+    {0, 0, 256, 91, 219, -54, -147, 366, 37},
+    {-126, 183, 199, 119, 157, -20, -49, 442, -137},
+    {-147, 366, 37, 109, 110, 37, 109, 366, -219},
+    {-49, 442, -137, 67, 106, 83, 236, 183, -163},
+    {109, 366, -219, 18, 147, 91, 256, 0, 0},
+    {236, 183, -163, -10, 209, 57, 158, -76, 173},
+};
+static const uint8_t disco_light[DISCO_STEPS][3] = {
+    {255, 90, 90}, {255, 200, 60}, {120, 255, 90}, {70, 255, 230},
+    {90, 140, 255}, {190, 90, 255}, {255, 90, 210}, {255, 255, 255},
+};
+
+static void disco_build(const uint8_t rgb[256][3]) {
+    int k, i, c;
+    for (k = 0; k < DISCO_STEPS; k++) {
+        const int16_t *m = hue_rot[k];
+        for (i = 0; i < 256; i++) {
+            int in_c[3], out[3];
+            for (c = 0; c < 3; c++) in_c[c] = rgb[i][c];
+            for (c = 0; c < 3; c++) {
+                int v = (m[c * 3] * in_c[0] + m[c * 3 + 1] * in_c[1] + m[c * 3 + 2] * in_c[2]) / 256;
+                v = clampi(v, 0, 255);
+                out[c] = v * disco_light[k][c] / 255;
+            }
+            disco_pal[k][i] = gfx_RGBTo1555(out[0], out[1], out[2]);
+        }
+    }
+}
+
+/* Se llama en cada fotograma: en modo Funny la paleta va cambiando */
+static void disco_tick_frame(void) {
+    if (!g_funny) return;
+    if (++disco_tick >= 3) {
+        disco_tick = 0;
+        disco_step = (uint8_t)((disco_step + 1) % DISCO_STEPS);
+        gfx_SetPalette(disco_pal[disco_step], sizeof disco_pal[0], 0);
+    }
+}
+
 /* En modo Funny todos los wawas son arcoíris */
 void set_funny(bool on) {
     int i;
@@ -80,6 +130,7 @@ void set_funny(bool on) {
         spr_wawa24[i] = (gfx_sprite_t *)(on ? spr_wawa24_rainbow_data : wawa24_data[i]);
     }
     spr_wawa_big = (gfx_sprite_t *)(on ? spr_wawa64_rainbow_data : spr_wawa64_data);
+    if (!on) gfx_SetPalette(base_pal, sizeof base_pal, 0);
 }
 
 /* ---------------- Sprites dibujados con primitivas ---------------- */
@@ -98,6 +149,7 @@ static void clear_area(int w, int h) {
 static void make_sprites(void) {
     set_funny(false);
     spr_dog_petro = (gfx_sprite_t *)spr_petro_small_data;
+    spr_catface = (gfx_sprite_t *)spr_catface_data;
     spr_dead16 = (gfx_sprite_t *)spr_dead16_data;
     spr_dead24 = (gfx_sprite_t *)spr_dead24_data;
     spr_petro = (gfx_sprite_t *)spr_petro_data;
@@ -155,14 +207,15 @@ static void make_sprites(void) {
 }
 
 void gfx_setup(void) {
-    static uint16_t pal[256];
+    static uint8_t rgb[256][3];
     int i;
 
-    for (i = 0; i < C_NUM; i++)
-        pal[i] = gfx_RGBTo1555(pal_rgb[i][0], pal_rgb[i][1], pal_rgb[i][2]);
-    for (i = 0; i < SPRITE_PAL_COUNT; i++)
-        pal[SPRITE_PAL_FIRST + i] = gfx_RGBTo1555(sprite_palette[i][0], sprite_palette[i][1], sprite_palette[i][2]);
-    gfx_SetPalette(pal, sizeof pal, 0);
+    memcpy(rgb, pal_rgb, sizeof pal_rgb);
+    memcpy(rgb[SPRITE_PAL_FIRST], sprite_palette, sizeof sprite_palette);
+    for (i = 0; i < 256; i++)
+        base_pal[i] = gfx_RGBTo1555(rgb[i][0], rgb[i][1], rgb[i][2]);
+    disco_build((const uint8_t (*)[3])rgb);
+    gfx_SetPalette(base_pal, sizeof base_pal, 0);
     gfx_SetTransparentColor(C_TRANS);
     gfx_SetTextTransparentColor(C_TRANS);
     gfx_SetTextBGColor(C_TRANS);
@@ -249,6 +302,7 @@ void wait_release(void) {
 
 void frame_end(void) {
     gfx_SwapDraw();
+    disco_tick_frame();
     while ((clock_t)(clock() - last_frame) < CLOCKS_PER_SEC / FPS)
         ;
     last_frame = clock();

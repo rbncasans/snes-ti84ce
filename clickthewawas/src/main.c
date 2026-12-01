@@ -74,7 +74,7 @@ static void num_str(char *buf, int n) {
 }
 
 /* header: "STAGE 3 / 12" o "RONDA 5"; lives >= 0 dibuja las vidas (endless) */
-static bool prompt(int idx, const char *header, int lives) {
+static bool prompt(const minigame_t *mg, const char *header, int lives) {
     int t = 0;
     wait_release();
     for (;;) {
@@ -95,8 +95,8 @@ static bool prompt(int idx, const char *header, int lives) {
             for (i = 0; i < 3; i++) draw_heart(250 + i * 14, 46, i < lives);
         }
 
-        draw_wrapped(minigames[idx].prompt, 70, 256, 2, C_WHITE);
-        text_center(minigames[idx].hint, 150, 1, C_LGREY);
+        draw_wrapped(mg->prompt, 70, 256, 2, C_WHITE);
+        text_center(mg->hint, 150, 1, C_LGREY);
 
         /* botón OK que late */
         gfx_SetColor((t / 8) & 1 ? C_WHITE : C_LGREY);
@@ -223,7 +223,7 @@ static bool run_stage(int stage) {
     strcat(header, " / 12");
     for (;;) {
         result_t r;
-        if (!prompt(stage, header, -1)) return false;
+        if (!prompt(&minigames[stage], header, -1)) return false;
         wait_release();
         r = minigames[stage].play();
         if (r == RES_QUIT) return false;
@@ -295,7 +295,7 @@ static void endless_mode(void) {
         strcpy(header, "RONDA ");
         num_str(n, round);
         strcat(header, n);
-        if (!prompt(idx, header, lives)) break;
+        if (!prompt(&minigames[idx], header, lives)) break;
         wait_release();
         r = minigames[idx].play();
         if (r == RES_QUIT) break;
@@ -318,6 +318,35 @@ static void endless_mode(void) {
         break;
     }
     g_endless_round = 0;
+}
+
+/* ---------------- Jefe: Catface ---------------- */
+static void catface_win(void) {
+    int t;
+    wait_release();
+    for (t = 0; t < SEC(3); t++) {
+        input_read();
+        gfx_FillScreen(C_BLACK);
+        text_center("CATFACE", 60, 3, C_RED);
+        text_center("derrotado!", 96, 3, C_WHITE);
+        gfx_TransparentSprite(spr_wawa24[W_NORMAL], 148, 150 - ((t / 4) & 1) * 6);
+        frame_end();
+    }
+}
+
+static void catface_mode(void) {
+    for (;;) {
+        result_t r;
+        if (!prompt(&catface_fight, "JEFE", -1)) return;
+        wait_release();
+        r = catface_fight.play();
+        if (r == RES_QUIT) return;
+        if (r == RES_WIN) {
+            catface_win();
+            return;
+        }
+        if (!game_over(-1, 0)) return;
+    }
 }
 
 /* ---------------- Créditos ---------------- */
@@ -348,18 +377,21 @@ static void credits(void) {
 
 /* ---------------- Pantalla de título ---------------- */
 #define TITLE_WAWAS 8
-static const char *main_items[] = {"JUGAR", "CREDITOS", "FUNNY: NO", "SALIR"};
-static const char *play_items[] = {"MODO CLASICO", "MODO ENDLESS", "VOLVER"};
+enum { MENU_MAIN, MENU_PLAY, MENU_OPTIONS };
+static const char *main_items[] = {"PLAY", "OPTIONS", "EXIT"};
+static const char *play_items[] = {"MODO CLASICO", "MODO ENDLESS", "JEFE: CATFACE", "VOLVER"};
 static const char *play_desc[] = {
     "El modo original. 12 stages.",
     "Aguanta todo lo que puedas!",
+    "Pelea contra Catface enfadado.",
     "",
 };
+static const char *options_items[] = {"FUNNY: NO", "CREDITOS", "VOLVER"};
 
 int main(void) {
     int bx[TITLE_WAWAS], by[TITLE_WAWAS], bvx[TITLE_WAWAS], bvy[TITLE_WAWAS];
     int sel = 0, i, t = 0, boing = 0;
-    bool play_menu = false;
+    int menu = MENU_MAIN;
 
     srand((unsigned)rtc_Time());
     gfx_Begin();
@@ -374,29 +406,37 @@ int main(void) {
 
     wait_release();
     for (;;) {
-        const char **items = play_menu ? play_items : main_items;
-        int nitems = play_menu ? 3 : 4;
+        const char **items = menu == MENU_PLAY ? play_items : (menu == MENU_OPTIONS ? options_items : main_items);
+        int nitems = menu == MENU_PLAY ? 4 : 3;
 
         input_read();
         if (in.quit_p) {
-            if (!play_menu) break;
-            play_menu = false;
-            sel = 0;
+            if (menu == MENU_MAIN) break;
+            sel = menu == MENU_PLAY ? 0 : 1;
+            menu = MENU_MAIN;
+            continue;
         }
         if (in.up_p) { sel = (sel + nitems - 1) % nitems; boing = 6; }
         if (in.down_p) { sel = (sel + 1) % nitems; boing = 6; }
         if (in.ok_p) {
-            if (play_menu) {
+            if (menu == MENU_PLAY) {
                 if (sel == 0) classic_mode();
                 else if (sel == 1) endless_mode();
-                else { play_menu = false; sel = 0; }
-            } else {
-                if (sel == 0) { play_menu = true; sel = 0; }
-                else if (sel == 1) credits();
-                else if (sel == 2) {
+                else if (sel == 2) catface_mode();
+                else { menu = MENU_MAIN; sel = 0; }
+            } else if (menu == MENU_OPTIONS) {
+                if (sel == 0) {
                     set_funny(!g_funny);
-                    main_items[2] = g_funny ? "FUNNY: SI" : "FUNNY: NO";
+                    options_items[0] = g_funny ? "FUNNY: SI" : "FUNNY: NO";
+                } else if (sel == 1) {
+                    credits();
+                } else {
+                    menu = MENU_MAIN;
+                    sel = 1;
                 }
+            } else {
+                if (sel == 0) { menu = MENU_PLAY; sel = 0; }
+                else if (sel == 1) { menu = MENU_OPTIONS; sel = 0; }
                 else break;
             }
             wait_release();
@@ -433,7 +473,7 @@ int main(void) {
             }
             text_center(items[i], y, 1, i == sel ? C_YELLOW : C_WHITE);
         }
-        if (play_menu) text_center(play_desc[sel], 206, 1, C_BLACK);
+        if (menu == MENU_PLAY) text_center(play_desc[sel], 216, 1, C_BLACK);
         else if (g_funny) text_center("modo Funny activado!", 216, 1, C_PURPLE);
         text_center("original: aidenkp11 - port fan", 226, 1, C_GREY);
         frame_end();
